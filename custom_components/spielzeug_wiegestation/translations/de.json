@@ -108,7 +108,7 @@
       },
       "calibrate_more": {
         "title": "Eichen: genauer oder fertig?",
-        "description": "Mit dem Gewicht in der Mitte kann die Waage schon geeicht werden, dann haben alle vier Zellen denselben Faktor. Genauer wird es, wenn du dasselbe Gewicht danach nacheinander direkt über jede der vier Zellen legst. Dann bekommt jede Zelle ihren eigenen Faktor.",
+        "description": "Mit dem Gewicht in der Mitte kann die Waage schon geeicht werden, dann haben alle vier Zellen denselben Faktor. Genauer wird es, wenn du dasselbe Gewicht danach nacheinander direkt über jede der vier Zellen legst. Dann bekommt jede Zelle ihren eigenen Faktor, und die Waage gleicht aus, dass sie in der Mitte etwas weniger zeigt als über den Zellen.",
         "menu_options": {
           "calibrate_corner": "Genauer: Gewicht über jede Zelle legen",
           "calibrate_done": "Fertig: nur die Mitte verwenden"
@@ -116,7 +116,7 @@
       },
       "calibrate_corner": {
         "title": "Eichen: Gewicht über Zelle {corner}",
-        "description": "Lege das Gewicht ({weight} g) direkt **über Zelle {corner}**, so nah wie möglich an die Stelle, an der die Zelle sitzt. Warte, bis es ruhig liegt, und tippe auf **Senden**."
+        "description": "Lege das Gewicht ({weight} g) direkt **über Zelle {corner}**, so nah wie möglich an die Stelle, an der die Zelle sitzt, nicht an die Kante der Platte. Warte, bis es ruhig liegt, und tippe auf **Senden**."
       }
     },
     "error": {
@@ -126,6 +126,7 @@
     },
     "abort": {
       "calibration_saved": "Die Waage ist geeicht. Die größte Abweichung von den aufgelegten Gewichten beträgt {details} %. Jetzt kannst du bei Bedarf mit der Taste „Tara“ eine Schale auf null setzen.",
+      "calibration_saved_balanced": "Die Waage ist geeicht, jede Zelle hat ihren eigenen Faktor. In der Mitte wich sie um {details} % von den Zellen ab, das gleicht sie jetzt aus. Jetzt kannst du bei Bedarf mit der Taste „Tara“ eine Schale auf null setzen.",
       "calibration_saved_center": "Die Waage ist geeicht, alle vier Zellen haben denselben Faktor. Jetzt kannst du bei Bedarf mit der Taste „Tara“ eine Schale auf null setzen.",
       "calibration_rejected": "Die Eichung wurde nicht gespeichert, weil sie um {details} % von den aufgelegten Gewichten abweicht. Das spricht für eine wackelnde Platte, ein verrutschtes Gewicht oder einen falschen Anschluss. Prüfe den Aufbau und eiche noch einmal.",
       "calibration_reset": "Die Eichung ist gelöscht.",

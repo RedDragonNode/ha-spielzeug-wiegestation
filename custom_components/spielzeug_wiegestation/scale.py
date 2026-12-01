@@ -3,16 +3,24 @@
 Jede Zelle liefert einen Rohwert (Zähler des HX711). Das Gewicht der Zelle ist
 `faktor * (rohwert - nullpunkt)` in Gramm, das Gewicht der Platte die Summe der vier Zellen
 abzüglich der Tara. Der Faktor kann negativ sein, wenn eine Zelle andersherum angeschlossen ist.
+
+Mitte-Ausgleich: Eine Platte auf vier Zellen zeigt in der Mitte etwas weniger als direkt über einer Zelle
+(gemessen an einem Aufbau etwa 0,8 %, vermutlich biegt sich die Platte). Wie sehr die Last verteilt ist, sieht die
+Waage an den Zellen: `verteilt = summe - wurzel(summe der quadrate)` ist 0, wenn eine Zelle alles trägt, und die
+halbe Last, wenn alle vier gleich viel tragen. Das Gewicht der Platte ist `summe + ausgleich * verteilt`.
 """
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .const import CELL_COUNT, MIN_LOAD_COUNTS
+from .const import CELL_COUNT, MAX_CENTRE_CORRECTION, MIN_LOAD_COUNTS
+
+FIT_ROUNDS = 50  # Durchgänge beim Eichen mit Mitte-Ausgleich, meist reichen fünf
 
 
 class CalibrationError(Exception):
@@ -25,15 +33,22 @@ class CalibrationError(Exception):
 
 @dataclass(slots=True)
 class Calibration:
-    """Nullpunkt und Faktor je Zelle, dazu die Tara in Gramm."""
+    """Nullpunkt und Faktor je Zelle, der Mitte-Ausgleich und die Tara in Gramm."""
 
     zero: list[float] = field(default_factory=lambda: [0.0] * CELL_COUNT)
     factor: list[float] = field(default_factory=lambda: [1.0] * CELL_COUNT)
     tare_g: float = 0.0
     calibrated: bool = False
+    centre: float = 0.0  # Mitte-Ausgleich, 0 = keiner (Eichung vor 0.5.0 oder nur mit der Mitte)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"zero": self.zero, "factor": self.factor, "tare_g": self.tare_g, "calibrated": self.calibrated}
+        return {
+            "zero": self.zero,
+            "factor": self.factor,
+            "tare_g": self.tare_g,
+            "calibrated": self.calibrated,
+            "centre": self.centre,
+        }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> Calibration:
@@ -43,19 +58,31 @@ class Calibration:
             factor = [float(v) for v in data["factor"]]  # type: ignore[index]
             if len(zero) != CELL_COUNT or len(factor) != CELL_COUNT:
                 raise ValueError
-            return cls(zero, factor, float(data.get("tare_g", 0.0)), bool(data.get("calibrated")))  # type: ignore[union-attr]
+            return cls(
+                zero,
+                factor,
+                float(data.get("tare_g", 0.0)),  # type: ignore[union-attr]
+                bool(data.get("calibrated")),  # type: ignore[union-attr]
+                float(data.get("centre", 0.0)),  # type: ignore[union-attr]
+            )
         except (KeyError, TypeError, ValueError):
             return cls()
 
 
 def cell_weights(cal: Calibration, raws: Sequence[float]) -> list[float]:
-    """Gewicht jeder Zelle in Gramm, ohne Tara."""
+    """Gewicht jeder Zelle in Gramm, ohne Tara und ohne Mitte-Ausgleich."""
     return [f * (r - z) for f, r, z in zip(cal.factor, raws, cal.zero, strict=True)]
 
 
+def spread(weights: Sequence[float]) -> float:
+    """Wie verteilt die Last liegt: 0, wenn eine Zelle alles trägt, die halbe Last, wenn alle vier gleich tragen."""
+    return sum(weights) - math.sqrt(sum(w * w for w in weights))
+
+
 def gross_weight(cal: Calibration, raws: Sequence[float]) -> float:
-    """Gewicht auf der Platte in Gramm, ohne Tara."""
-    return sum(cell_weights(cal, raws))
+    """Gewicht auf der Platte in Gramm, mit Mitte-Ausgleich, ohne Tara."""
+    weights = cell_weights(cal, raws)
+    return sum(weights) + cal.centre * spread(weights)
 
 
 def net_weight(cal: Calibration, raws: Sequence[float]) -> float:
@@ -93,18 +120,59 @@ def fit_factors(observations: Sequence[tuple[Sequence[float], float]]) -> list[f
     """
     if len(observations) < CELL_COUNT:
         raise CalibrationError("not_enough_positions")
-    # Normalgleichungen: (D^T D) f = D^T w, dazu auf eine ähnliche Größe skaliert, damit der Pivot vergleichbar bleibt
-    scale = max(abs(v) for delta, _ in observations for v in delta) or 1.0
-    matrix = [[0.0] * CELL_COUNT for _ in range(CELL_COUNT)]
-    vector = [0.0] * CELL_COUNT
-    for delta, weight in observations:
-        scaled = [v / scale for v in delta]
-        for i in range(CELL_COUNT):
-            vector[i] += scaled[i] * weight
-            for j in range(CELL_COUNT):
+    return _least_squares([list(delta) for delta, _ in observations], [weight for _, weight in observations])
+
+
+def fit_with_centre(observations: Sequence[tuple[Sequence[float], float]]) -> tuple[list[float], float]:
+    """Faktor je Zelle und Mitte-Ausgleich aus der Mitte und je einem Gewicht über jeder Zelle.
+
+    Gesucht sind f_i und k in `gewicht = (1 + k) * summe(f_i * d_i) - k * wurzel(summe((f_i * d_i)²))`. Ist die Wurzel
+    bekannt, ist das linear in a_i = (1 + k) * f_i und k. Die Wurzel kommt darum aus den Faktoren des vorigen
+    Durchgangs, angefangen bei der Eichung ohne Ausgleich. Sie hängt kaum von kleinen Änderungen der Faktoren ab, nach
+    wenigen Durchgängen ändert sich nichts mehr. Gibt es keine Lösung oder ist der Ausgleich größer, als eine Eichung
+    ohne Ausgleich überhaupt durchgehen ließe, bleibt es bei der Eichung ohne Ausgleich (k = 0).
+    """
+    plain = fit_factors(observations)
+    if len(observations) <= CELL_COUNT:
+        return plain, 0.0  # fünf Unbekannte brauchen fünf Messungen
+    targets = [weight for _, weight in observations]
+    factors, centre = plain, 0.0
+    for _ in range(FIT_ROUNDS):
+        rows = [[*delta, -_root(factors, delta)] for delta, _ in observations]
+        try:
+            *scaled, centre = _least_squares(rows, targets)
+        except CalibrationError:
+            return plain, 0.0
+        if abs(centre) > MAX_CENTRE_CORRECTION:
+            return plain, 0.0
+        new = [a / (1 + centre) for a in scaled]
+        largest = max(abs(f) for f in new)
+        settled = max(abs(n - f) for n, f in zip(new, factors, strict=True)) <= 1e-12 * largest
+        factors = new
+        if settled:
+            break
+    return factors, centre
+
+
+def _root(factors: Sequence[float], delta: Sequence[float]) -> float:
+    return math.sqrt(sum((f * d) ** 2 for f, d in zip(factors, delta, strict=True)))
+
+
+def _least_squares(rows: list[list[float]], targets: list[float]) -> list[float]:
+    """Kleinste Quadrate über `zeile · x = ziel`. Jede Spalte wird auf eine ähnliche Größe skaliert, damit der Pivot
+    vergleichbar bleibt (Rohwerte gehen in die Hunderttausende, Gramm in die Hunderte)."""
+    size = len(rows[0])
+    scales = [max(abs(row[j]) for row in rows) or 1.0 for j in range(size)]
+    matrix = [[0.0] * size for _ in range(size)]
+    vector = [0.0] * size
+    for row, target in zip(rows, targets, strict=True):
+        scaled = [v / s for v, s in zip(row, scales, strict=True)]
+        for i in range(size):
+            vector[i] += scaled[i] * target
+            for j in range(size):
                 matrix[i][j] += scaled[i] * scaled[j]
     solved = _solve(matrix, vector)
-    return [value / scale for value in solved]
+    return [value / s for value, s in zip(solved, scales, strict=True)]
 
 
 def _solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
@@ -126,13 +194,21 @@ def _solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
     return result
 
 
-def fit_error_percent(factors: Sequence[float], observations: Sequence[tuple[Sequence[float], float]]) -> float:
+def fit_error_percent(
+    factors: Sequence[float], observations: Sequence[tuple[Sequence[float], float]], centre: float = 0.0
+) -> float:
     """Größte Abweichung der Eichung von den aufgelegten Gewichten, in Prozent des jeweiligen Gewichts."""
     worst = 0.0
     for delta, weight in observations:
-        predicted = sum(f * d for f, d in zip(factors, delta, strict=True))
+        weights = [f * d for f, d in zip(factors, delta, strict=True)]
+        predicted = sum(weights) + centre * spread(weights)
         worst = max(worst, abs(predicted - weight) / weight * 100)
     return worst
+
+
+def centre_percent(centre: float) -> float:
+    """Um so viel Prozent wich die Mitte ohne Ausgleich ab (alle vier Zellen tragen gleich: verteilt = halbe Last)."""
+    return centre / 2 / (1 + centre / 2) * 100
 
 
 class StabilityTracker:

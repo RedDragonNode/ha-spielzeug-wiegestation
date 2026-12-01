@@ -19,7 +19,7 @@ Das Projekt hat zwei Teile in einem Repo:
 | **Firmware** (ESPHome) | [`esphome/`](esphome/README.md) | läuft auf dem Board und meldet vier Rohwerte |
 | **Integration** | `custom_components/spielzeug_wiegestation` | rechnet Tara, Eichung, Gewicht, „ruhig“ und „belegt“ |
 
-> **Stand 0.4.0:** Die Waage misst, eicht, meldet Gewicht, Ruhe und Belegung und erkennt angelernte Spielzeuge am Gewicht.
+> **Stand 0.5.0:** Die Waage misst, eicht, meldet Gewicht, Ruhe und Belegung und erkennt angelernte Spielzeuge am Gewicht. Seit 0.5.0 gleicht sie aus, dass eine Platte auf vier Zellen in der Mitte etwas weniger zeigt als über den Zellen.
 
 | Du willst … | Dafür |
 |---|---|
@@ -86,7 +86,9 @@ Das ist die übliche Farbbelegung. Zeigt eine Zelle beim Auflegen in die andere 
 
 1. **Leere Platte:** alles herunternehmen, kurz warten, bis die Waage ruhig ist, und bestätigen. Die Waage merkt sich den Nullpunkt jeder Zelle.
 2. **Gewicht in der Mitte:** das Gewicht in die Mitte der Platte legen und das Gewicht in Gramm eintragen. Damit ist die Waage schon geeicht, alle vier Zellen haben denselben Faktor.
-3. **Genauer (optional):** dasselbe Gewicht nacheinander direkt über jede der vier Zellen legen. Daraus rechnet die Integration (Kleinste Quadrate über alle fünf Messungen) den Faktor jeder Zelle einzeln. Sie meldet die größte Abweichung. Liegt sie über 3 %, wird nichts gespeichert, das spricht für eine wackelnde Platte oder ein verrutschtes Gewicht.
+3. **Genauer (empfohlen):** dasselbe Gewicht nacheinander direkt über jede der vier Zellen legen, so nah wie möglich über die Stelle, an der die Zelle sitzt, nicht an die Kante der Platte. Daraus rechnet die Integration den Faktor jeder Zelle einzeln und den **Mitte-Ausgleich** (siehe unten). Weichen die fünf Messungen mit einem Faktor je Zelle um mehr als 3 % voneinander ab, wird nichts gespeichert, das spricht für eine wackelnde Platte oder ein verrutschtes Gewicht.
+
+**Mitte-Ausgleich:** Eine Platte auf vier Zellen zeigt in der Mitte etwas weniger als direkt über einer Zelle, vermutlich weil sie sich dort ein wenig durchbiegt. An der Platte, mit der die Integration entwickelt wurde (OSB 53 × 53 cm, 18 mm, auf vier 5-kg-Zellen), waren es 0,8 %: 500 g zeigten in der Mitte 497 g, über den Zellen 501 g. Wie verteilt die Last liegt, sieht die Waage an den vier Zellen: Trägt eine Zelle alles, rechnet sie nichts dazu, tragen alle vier gleich viel, rechnet sie den gemessenen Unterschied dazu. Mit dem Ausgleich zeigte dieselbe Platte 500 g überall auf 499 bis 501 g und ein Spielzeug von 3,17 kg an sechs Stellen auf 3169 bis 3174 g (ohne: 3155 bis 3169 g). Am Ende meldet der Assistent, um wie viel Prozent die Mitte abwich. Eine Eichung aus einer älteren Version oder nur mit der Mitte rechnet ohne Ausgleich, bis du neu eichst.
 
 Eine Zelle, die andersherum angeschlossen ist, erkennt der Assistent selbst. Dann geht es nur mit der Messung über jeder Zelle.
 
@@ -272,7 +274,7 @@ actions:
 | `sensor … Spielzeuge auf der Waage` | wie viele angelernte Spielzeuge die Erkennung auf der Platte sieht, die Namen stehen in den Attributen |
 | `binary_sensor … <Name des Spielzeugs>` | `an`, solange dieses Spielzeug auf der Platte liegt |
 | `sensor … Eichung` (Diagnose) | `Geeicht` oder `Nicht geeicht` |
-| `sensor … Gewicht Zelle 1` bis `4` (Diagnose, aus) | Gewicht, das jede Zelle trägt |
+| `sensor … Gewicht Zelle 1` bis `4` (Diagnose, aus) | Gewicht, das jede Zelle trägt (ohne Mitte-Ausgleich, die Summe kann darum etwas unter `Gewicht` liegen) |
 
 Die Rohwerte der Firmware sind auf der Geräteseite als „Zelle 1“ bis „Zelle 4“ zu sehen.
 

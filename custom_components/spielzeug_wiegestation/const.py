@@ -47,6 +47,9 @@ SERVICE_SET_TOY_THREAD = "set_toy_thread"
 # Eichen
 MIN_LOAD_COUNTS = 2000  # weniger Änderung der Rohwerte (Summe über alle Zellen) gilt als „nichts aufgelegt“
 MAX_FIT_ERROR_PERCENT = 3.0  # größere Abweichung der Eichung gegenüber den aufgelegten Gewichten wird gemeldet
+# Mitte-Ausgleich: größter Wert, den die Eichung übernimmt. 0,06 heißt, die Mitte wich 3 % ab, so viel, wie eine Eichung
+# ohne Ausgleich gerade noch durchgehen ließe. Gemessen an einem Aufbau mit OSB-Platte: 0,016 (Mitte 0,8 % zu leicht).
+MAX_CENTRE_CORRECTION = 0.06
 
 STORAGE_VERSION = 1
 STORAGE_KEY = f"{DOMAIN}.calibration"

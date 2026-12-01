@@ -274,13 +274,20 @@ class WiegestationOptionsFlow(OptionsFlow):
         )
 
     async def _finish_fit(self) -> Any:
+        """Prüft die Messungen mit einem Faktor je Zelle und speichert die Faktoren mit Mitte-Ausgleich."""
         assert self.manager is not None
         try:
-            factors = scale.fit_factors(self._observations)
+            plain = scale.fit_factors(self._observations)
         except scale.CalibrationError as err:
             return self.async_abort(reason=err.key)
-        error = scale.fit_error_percent(factors, self._observations)
+        error = scale.fit_error_percent(plain, self._observations)
         if error > MAX_FIT_ERROR_PERCENT:
             return self.async_abort(reason="calibration_rejected", description_placeholders={"details": f"{error:.1f}"})
-        await self.manager.async_apply_factors(factors)
-        return self.async_abort(reason="calibration_saved", description_placeholders={"details": f"{error:.2f}"})
+        factors, centre = scale.fit_with_centre(self._observations)
+        await self.manager.async_apply_factors(factors, centre)
+        middle = abs(scale.centre_percent(centre))
+        if middle < 0.005:  # die Mitte wog wie die Zellen (oder es gab keinen Ausgleich): wie vor 0.5.0 melden
+            return self.async_abort(reason="calibration_saved", description_placeholders={"details": f"{error:.2f}"})
+        return self.async_abort(
+            reason="calibration_saved_balanced", description_placeholders={"details": f"{middle:.2f}"}
+        )

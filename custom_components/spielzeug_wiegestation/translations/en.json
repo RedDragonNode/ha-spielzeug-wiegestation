@@ -108,7 +108,7 @@
       },
       "calibrate_more": {
         "title": "Calibrate: more accurate or done?",
-        "description": "With the weight in the middle the scale can already be calibrated, with the same factor for all four cells. It gets more accurate if you then put the same weight directly over each of the four cells in turn. Then each cell gets its own factor.",
+        "description": "With the weight in the middle the scale can already be calibrated, with the same factor for all four cells. It gets more accurate if you then put the same weight directly over each of the four cells in turn. Then each cell gets its own factor, and the scale evens out that it shows a little less in the middle than over the cells.",
         "menu_options": {
           "calibrate_corner": "More accurate: put the weight over each cell",
           "calibrate_done": "Done: use only the middle"
@@ -116,7 +116,7 @@
       },
       "calibrate_corner": {
         "title": "Calibrate: weight over cell {corner}",
-        "description": "Put the weight ({weight} g) directly **over cell {corner}**, as close as possible to where the cell sits. Wait until it sits still and tap **Submit**."
+        "description": "Put the weight ({weight} g) directly **over cell {corner}**, as close as possible to where the cell sits, not at the edge of the plate. Wait until it sits still and tap **Submit**."
       }
     },
     "error": {
@@ -126,6 +126,7 @@
     },
     "abort": {
       "calibration_saved": "The scale is calibrated. The largest deviation from the weights you put on is {details} %. If needed, set a tray to zero with the \"Tare\" button.",
+      "calibration_saved_balanced": "The scale is calibrated, every cell has its own factor. In the middle it differed by {details} % from the cells, the scale now evens this out. If needed, set a tray to zero with the \"Tare\" button.",
       "calibration_saved_center": "The scale is calibrated, all four cells have the same factor. If needed, set a tray to zero with the \"Tare\" button.",
       "calibration_rejected": "The calibration was not saved because it deviates by {details} % from the weights you put on. That points to a wobbling plate, a weight that slipped, or a wrong connection. Check the build and calibrate again.",
       "calibration_reset": "The calibration has been deleted.",

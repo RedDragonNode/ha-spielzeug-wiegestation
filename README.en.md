@@ -19,7 +19,7 @@ The project has two parts in one repo:
 | **Firmware** (ESPHome) | [`esphome/`](esphome/README.md) | runs on the board and reports four raw values |
 | **Integration** | `custom_components/spielzeug_wiegestation` | calculates tare, calibration, weight, "steady" and "occupied" |
 
-> **Version 0.4.0:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight.
+> **Version 0.5.0:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight. Since 0.5.0 it evens out that a plate on four cells shows a little less in the middle than over the cells.
 
 | You want to … | Use |
 |---|---|
@@ -86,7 +86,9 @@ That is the usual colour code. If a cell points the other way when you put a wei
 
 1. **Empty plate:** take everything off, wait until the scale is steady and confirm. The scale remembers the zero point of each cell.
 2. **Weight in the middle:** put the weight in the middle of the plate and enter its weight in grams. The scale is now calibrated, all four cells have the same factor.
-3. **More accurate (optional):** put the same weight directly over each of the four cells in turn. From that the integration calculates (least squares over all five measurements) the factor of each cell separately. It reports the largest deviation. If it is above 3 %, nothing is saved, which points to a wobbling plate or a weight that slipped.
+3. **More accurate (recommended):** put the same weight directly over each of the four cells in turn, as close as possible to where the cell sits, not at the edge of the plate. From that the integration calculates the factor of each cell separately and the **middle correction** (see below). If the five measurements disagree by more than 3 % with one factor per cell, nothing is saved, which points to a wobbling plate or a weight that slipped.
+
+**Middle correction:** A plate on four cells shows a little less in the middle than directly over a cell, probably because it bends a little there. On the plate the integration was developed with (OSB 53 × 53 cm, 18 mm, on four 5 kg cells) it was 0.8 %: 500 g read 497 g in the middle and 501 g over the cells. The scale sees from the four cells how spread out the load is: if one cell carries everything, it adds nothing; if all four carry the same, it adds the measured difference. With the correction the same plate read 500 g everywhere as 499 to 501 g and a toy of 3.17 kg at six places as 3169 to 3174 g (without: 3155 to 3169 g). At the end the wizard reports by how many percent the middle differed. A calibration from an older version or with the middle only works without the correction until you calibrate again.
 
 A cell that is wired the other way round is noticed by the wizard itself. Then only the measurement over each cell works.
 
@@ -272,7 +274,7 @@ actions:
 | `sensor … Toys on the scale` | how many taught toys the recognition sees on the plate, the names are in the attributes |
 | `binary_sensor … <name of the toy>` | `on` while this toy lies on the plate |
 | `sensor … Calibration` (diagnostic) | `Calibrated` or `Not calibrated` |
-| `sensor … Weight cell 1` to `4` (diagnostic, off) | weight each cell carries |
+| `sensor … Weight cell 1` to `4` (diagnostic, off) | weight each cell carries (without the middle correction, so the sum can be a little below `Weight`) |
 
 The raw values of the firmware appear on the device page as "Zelle 1" to "Zelle 4".
 

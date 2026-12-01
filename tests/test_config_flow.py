@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.spielzeug_wiegestation.config_flow import suggest_cells
 from custom_components.spielzeug_wiegestation.const import CONF_CELLS, DOMAIN
+from custom_components.spielzeug_wiegestation.scale import spread
 
 from .conftest import CELLS, Clock, set_cells, setup_station, station_entry
 
@@ -185,6 +186,38 @@ async def test_calibrate_every_cell_individually(hass, clock: Clock) -> None:
     assert manager.calibration.zero == [float(z) for z in ZERO]
     set_cells(hass, raws_with_shares([0.4, 0.3, 0.2, 0.1], SAME_WAY))
     assert manager.weight == pytest.approx(WEIGHT, rel=1e-6)
+
+
+def raws_with_lighter_middle(shares, centre: float) -> list[float]:
+    """Rohwerte einer Platte, die in der Mitte weniger zeigt, so viel, wie der Mitte-Ausgleich `centre` ausgleicht."""
+    shown = WEIGHT / (1 + centre * spread(shares))
+    return [z + share * shown / f for z, share, f in zip(ZERO, shares, SAME_WAY, strict=True)]
+
+
+async def test_calibration_evens_out_a_lighter_middle(hass, clock: Clock) -> None:
+    _entry, manager, flow_id = await start_calibration(hass, clock)
+    await submit(hass, flow_id)
+    clock.advance(3)
+    set_cells(hass, raws_with_lighter_middle([0.25] * 4, 0.016))
+    await hass.async_block_till_done()
+    clock.advance(3)
+    await submit(hass, flow_id, {"weight_g": WEIGHT})
+    form = await pick(hass, flow_id, "calibrate_corner")
+    for corner in range(1, 5):
+        shares = [0.1] * 4
+        shares[corner - 1] = 0.7
+        set_cells(hass, raws_with_lighter_middle(shares, 0.016))
+        await hass.async_block_till_done()
+        clock.advance(3)
+        form = await submit(hass, flow_id)
+    assert form["type"] is FlowResultType.ABORT
+    assert form["reason"] == "calibration_saved_balanced"
+    assert form["description_placeholders"] == {"details": "0.79"}  # so viel zeigte die Mitte weniger
+    assert manager.calibration.factor == pytest.approx(SAME_WAY, rel=1e-6)
+    assert manager.calibration.centre == pytest.approx(0.016, rel=1e-6)
+    for shares in ([0.25] * 4, [0.4, 0.3, 0.2, 0.1], [0.7, 0.1, 0.1, 0.1]):
+        set_cells(hass, raws_with_lighter_middle(shares, 0.016))
+        assert manager.weight == pytest.approx(WEIGHT, rel=1e-6)
 
 
 async def test_a_reversed_cell_gets_a_negative_factor(hass, clock: Clock) -> None:

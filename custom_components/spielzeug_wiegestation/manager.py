@@ -378,9 +378,10 @@ class StationManager:
         """Änderung der Rohwerte seit dem Nullpunkt je Zelle, für eine Eichmessung."""
         return scale.deltas(self.calibration, self._require_raws())
 
-    async def async_apply_factors(self, factors: Sequence[float]) -> None:
-        """Speichert die Faktoren, die Waage gilt danach als geeicht, die Tara ist null."""
+    async def async_apply_factors(self, factors: Sequence[float], centre: float = 0.0) -> None:
+        """Speichert Faktoren und Mitte-Ausgleich, die Waage gilt danach als geeicht, die Tara ist null."""
         self.calibration.factor = list(factors)
+        self.calibration.centre = centre
         self.calibration.calibrated = True
         self.calibration.tare_g = 0.0
         await self._save()
