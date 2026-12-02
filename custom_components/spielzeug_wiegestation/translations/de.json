@@ -40,7 +40,7 @@
       "step": {
         "user": {
           "title": "Spielzeug anlernen",
-          "description": "Lege das Spielzeug allein auf die Waage und warte, bis „Waage ruhig“ an ist. Das gemessene Gewicht (gerade {current} g) ist schon eingetragen. Gib dem Spielzeug einen Namen. Die Toleranz bestimmt, wie weit das Gewicht abweichen darf, damit es noch als dieses Spielzeug gilt. Lässt du sie leer, sind es 5 % des Gewichts, mindestens 3 g. Leichter als {min} g geht nicht, das ist die Schwelle „Belegt und Erkennung ab“ in den Einstellungen.",
+          "description": "Lege das Spielzeug allein auf die Waage und warte, bis „Waage ruhig“ an ist. Das gemessene Gewicht (gerade {current} g) ist schon eingetragen. Gib dem Spielzeug einen Namen. Die Toleranz bestimmt, wie weit das Gewicht abweichen darf, damit es noch als dieses Spielzeug gilt. Lässt du sie leer, sind es 1 % des Gewichts, mindestens 3 g. Leichter als {min} g geht nicht, das ist die Schwelle „Belegt und Erkennung ab“ in den Einstellungen.",
           "data": {
             "name": "Name",
             "weight_g": "Gewicht (Gramm)",
@@ -50,7 +50,7 @@
         },
         "reconfigure": {
           "title": "Spielzeug ändern",
-          "description": "Ändere Name, Gewicht oder Toleranz. Auf der Waage liegt gerade {current} g (leer, wenn sie nicht ruhig oder nicht geeicht ist). Leichter als {min} g geht nicht.",
+          "description": "Ändere Name, Gewicht oder Toleranz. Auf der Waage liegt gerade {current} g (leer, wenn sie nicht ruhig oder nicht geeicht ist). Lässt du die Toleranz leer, sind es 1 % des Gewichts, mindestens 3 g. Leichter als {min} g geht nicht.",
           "data": {
             "name": "Name",
             "weight_g": "Gewicht (Gramm)",

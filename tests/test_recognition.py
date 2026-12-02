@@ -53,8 +53,10 @@ def test_the_nearest_toy_wins_when_two_fit() -> None:
     assert not low.overlaps(Toy("c", "Weit", 200.0, 10.0))
 
 
-@pytest.mark.parametrize(("weight", "expected"), [(10, 3.0), (60, 3.0), (100, 5.0), (250, 12.5), (500, 25.0)])
-def test_default_tolerance_is_five_percent_but_at_least_three_grams(weight: float, expected: float) -> None:
+@pytest.mark.parametrize(
+    ("weight", "expected"), [(10, 3.0), (100, 3.0), (300, 3.0), (500, 5.0), (1476, 14.8), (3182.3, 31.8)]
+)
+def test_default_tolerance_is_one_percent_but_at_least_three_grams(weight: float, expected: float) -> None:
     assert default_tolerance(weight) == expected
 
 

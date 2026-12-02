@@ -19,7 +19,7 @@ The project has two parts in one repo:
 | **Firmware** (ESPHome) | [`esphome/`](esphome/README.md) | runs on the board and reports four raw values |
 | **Integration** | `custom_components/spielzeug_wiegestation` | calculates tare, calibration, weight, "steady" and "occupied" |
 
-> **Version 0.5.0:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight. Since 0.5.0 it evens out that a plate on four cells shows a little less in the middle than over the cells.
+> **Version 0.5.1:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight. Since 0.5.0 it evens out that a plate on four cells shows a little less in the middle than over the cells. Since 0.5.1 the default tolerance of a toy is 1 % instead of 5 %, so toys of similar weight are kept apart.
 
 | You want to … | Use |
 |---|---|
@@ -98,7 +98,7 @@ You set the **tare** with the `Tare` button: put a tray on, press the button, th
 
 The scale recognises toys by **weight** only, not by where they sit on the plate. When it has become steady, it compares its weight with that of the last steady period. The difference is what was put on or taken off. If it fits a taught toy (weight plus or minus tolerance), it is that toy.
 
-**Teaching:** Put the toy alone on the scale and wait until `Scale steady` is on. Then *Settings → Devices & services → Spielzeug Wiegestation → Teach a toy*. The measured weight is already filled in, you only give it a name. The **tolerance** sets how far the weight may differ (empty = 5 % of the weight, at least 3 g). You can also enter a **description**, it belongs to the profile card. Every toy gets a sensor that is `on` while it lies on the plate. You change name, weight and tolerance on the toy's entry, and delete it there too.
+**Teaching:** Put the toy alone on the scale and wait until `Scale steady` is on. Then *Settings → Devices & services → Spielzeug Wiegestation → Teach a toy*. The measured weight is already filled in, you only give it a name. The **tolerance** sets how far the weight may differ (empty = 1 % of the weight, at least 3 g). You can also enter a **description**, it belongs to the profile card. Every toy gets a sensor that is `on` while it lies on the plate. You change name, weight and tolerance on the toy's entry, and delete it there too.
 
 - Put toys on one after the other, about two seconds apart, and take them off one after the other. Two toys put on together count as one unknown thing. If you take everything off at once, the scale reports each toy as removed separately.
 - A toy below the "Occupied and recognition from" threshold (default 5 g) is not recognised.

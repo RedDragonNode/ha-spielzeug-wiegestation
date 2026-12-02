@@ -17,7 +17,7 @@ KIND_REMOVED = "removed"
 
 
 def default_tolerance(weight_g: float) -> float:
-    """Toleranz, wenn keine eingetragen ist: 5 % des Gewichts, mindestens 3 g (das Rauschen der Zellen)."""
+    """Toleranz, wenn keine eingetragen ist: 1 % des Gewichts, mindestens 3 g (Rauschen und Lage auf der Platte)."""
     return round(max(MIN_TOLERANCE_G, weight_g * TOLERANCE_PERCENT / 100), 1)
 
 

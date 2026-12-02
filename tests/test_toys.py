@@ -288,9 +288,9 @@ async def test_teaching_a_toy_fills_in_the_measured_weight(hass, clock: Clock) -
     assert result["type"] is FlowResultType.CREATE_ENTRY
     (subentry,) = entry.subentries.values()
     assert subentry.title == "Bagger"
-    assert dict(subentry.data) == {  # Toleranz 5 % des Gewichts, Datum von heute
+    assert dict(subentry.data) == {  # Toleranz 1 % des Gewichts, mindestens 3 g, Datum von heute
         "weight_g": 120.4,
-        "tolerance_g": 6.0,
+        "tolerance_g": 3.0,
         "description": "",
         "taught_at": dt_util.now().date().isoformat(),
     }
@@ -403,7 +403,7 @@ async def test_teaching_a_toy_fires_the_event_with_its_card(hass, clock: Clock) 
             "toy": "Bagger",
             "toy_id": subentry.subentry_id,
             "weight": 120.0,
-            "tolerance": 6.0,
+            "tolerance": 3.0,  # 1 % von 120 g, mindestens 3 g
             "description": "Gelb, mit Schaufel",
             "taught_at": dt_util.now().date().isoformat(),
             "thread_id": "",

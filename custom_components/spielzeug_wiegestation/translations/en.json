@@ -40,7 +40,7 @@
       "step": {
         "user": {
           "title": "Teach a toy",
-          "description": "Put the toy alone on the scale and wait until \"Scale steady\" is on. The measured weight (currently {current} g) is already filled in. Give the toy a name. The tolerance sets how far the weight may differ for it to still count as this toy. If you leave it empty it is 5 % of the weight, at least 3 g. Nothing lighter than {min} g works, that is the \"Occupied and recognition from\" threshold in the settings.",
+          "description": "Put the toy alone on the scale and wait until \"Scale steady\" is on. The measured weight (currently {current} g) is already filled in. Give the toy a name. The tolerance sets how far the weight may differ for it to still count as this toy. If you leave it empty it is 1 % of the weight, at least 3 g. Nothing lighter than {min} g works, that is the \"Occupied and recognition from\" threshold in the settings.",
           "data": {
             "name": "Name",
             "weight_g": "Weight (grams)",
@@ -50,7 +50,7 @@
         },
         "reconfigure": {
           "title": "Change toy",
-          "description": "Change the name, weight or tolerance. The scale currently holds {current} g (empty if it is not steady or not calibrated). Nothing lighter than {min} g works.",
+          "description": "Change the name, weight or tolerance. The scale currently holds {current} g (empty if it is not steady or not calibrated). If you leave the tolerance empty it is 1 % of the weight, at least 3 g. Nothing lighter than {min} g works.",
           "data": {
             "name": "Name",
             "weight_g": "Weight (grams)",

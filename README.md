@@ -19,7 +19,7 @@ Das Projekt hat zwei Teile in einem Repo:
 | **Firmware** (ESPHome) | [`esphome/`](esphome/README.md) | läuft auf dem Board und meldet vier Rohwerte |
 | **Integration** | `custom_components/spielzeug_wiegestation` | rechnet Tara, Eichung, Gewicht, „ruhig“ und „belegt“ |
 
-> **Stand 0.5.0:** Die Waage misst, eicht, meldet Gewicht, Ruhe und Belegung und erkennt angelernte Spielzeuge am Gewicht. Seit 0.5.0 gleicht sie aus, dass eine Platte auf vier Zellen in der Mitte etwas weniger zeigt als über den Zellen.
+> **Stand 0.5.1:** Die Waage misst, eicht, meldet Gewicht, Ruhe und Belegung und erkennt angelernte Spielzeuge am Gewicht. Seit 0.5.0 gleicht sie aus, dass eine Platte auf vier Zellen in der Mitte etwas weniger zeigt als über den Zellen. Seit 0.5.1 ist die Standardtoleranz eines Spielzeugs 1 % statt 5 %, damit ähnlich schwere Spielzeuge auseinandergehalten werden.
 
 | Du willst … | Dafür |
 |---|---|
@@ -98,7 +98,7 @@ Die **Tara** setzt du mit der Taste `Tara`: Schale auflegen, Taste drücken, das
 
 Die Waage erkennt Spielzeug nur am **Gewicht**, nicht an der Lage auf der Platte. Wenn sie ruhig geworden ist, vergleicht sie ihr Gewicht mit dem der letzten ruhigen Zeit. Der Unterschied ist das, was aufgelegt oder weggenommen wurde. Passt er auf ein angelerntes Spielzeug (Gewicht plus oder minus Toleranz), ist es dieses.
 
-**Anlernen:** Leg das Spielzeug allein auf die Waage und warte, bis `Waage ruhig` an ist. Dann *Einstellungen → Geräte & Dienste → Spielzeug Wiegestation → Spielzeug anlernen*. Das gemessene Gewicht ist schon eingetragen, du gibst nur einen Namen. Die **Toleranz** bestimmt, wie weit das Gewicht abweichen darf (leer = 5 % des Gewichts, mindestens 3 g). Dazu kannst du eine **Beschreibung** eintragen, sie gehört zum Steckbrief. Jedes Spielzeug bekommt einen Sensor, der `an` ist, solange es auf der Platte liegt. Name, Gewicht und Toleranz änderst du am Eintrag des Spielzeugs, dort löschst du es auch.
+**Anlernen:** Leg das Spielzeug allein auf die Waage und warte, bis `Waage ruhig` an ist. Dann *Einstellungen → Geräte & Dienste → Spielzeug Wiegestation → Spielzeug anlernen*. Das gemessene Gewicht ist schon eingetragen, du gibst nur einen Namen. Die **Toleranz** bestimmt, wie weit das Gewicht abweichen darf (leer = 1 % des Gewichts, mindestens 3 g). Dazu kannst du eine **Beschreibung** eintragen, sie gehört zum Steckbrief. Jedes Spielzeug bekommt einen Sensor, der `an` ist, solange es auf der Platte liegt. Name, Gewicht und Toleranz änderst du am Eintrag des Spielzeugs, dort löschst du es auch.
 
 - Leg Spielzeuge nacheinander auf, mit etwa zwei Sekunden Pause, und nimm sie nacheinander weg. Zwei Spielzeuge, die zusammen aufgelegt werden, zählen als ein unbekanntes Ding. Nimmst du alles auf einmal herunter, meldet die Waage jedes Spielzeug einzeln als weggenommen.
 - Ein Spielzeug unter der Schwelle „Belegt und Erkennung ab“ (Standard 5 g) wird nicht erkannt.
