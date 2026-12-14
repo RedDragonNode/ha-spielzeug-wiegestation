@@ -327,6 +327,19 @@ async def test_teaching_twice_gives_rising_numbers_that_do_not_repeat_after_dele
     assert numbers == [2, 3]  # die 1 kommt nicht wieder
 
 
+async def test_numbers_from_migration_survive_deleting_every_migrated_toy(hass, clock: Clock) -> None:
+    """Teddy und Auto kommen über die Migration mit Nummer 1 und 2 herein (siehe die Diagnose-Tests), ohne dass
+    dabei async_next_number lief. Löscht man beide, darf das nächste Spielzeug nicht wieder bei 1 anfangen."""
+    entry, _manager = await station(hass, clock)  # TOYS: Teddy, Auto
+    for subentry_id in list(entry.subentries):
+        hass.config_entries.async_remove_subentry(entry, subentry_id)
+    await hass.async_block_till_done()
+    result = await open_flow(hass, entry)
+    await hass.config_entries.subentries.async_configure(result["flow_id"], {"weight_g": 50.0})
+    (toy,) = entry.subentries.values()
+    assert toy.data["number"] == 3
+
+
 async def test_naming_a_toy_keeps_its_number_and_fires_named(hass, clock: Clock) -> None:
     entry, _manager = await station(hass, clock, toys=())
     result = await open_flow(hass, entry)

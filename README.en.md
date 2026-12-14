@@ -19,7 +19,7 @@ The project has two parts in one repo:
 | **Firmware** (ESPHome) | [`esphome/`](esphome/README.md) | runs on the board and reports four raw values |
 | **Integration** | `custom_components/spielzeug_wiegestation` | calculates tare, calibration, weight, "steady" and "occupied" |
 
-> **Version 0.6.1:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight. Since 0.5.0 it evens out that a plate on four cells shows a little less in the middle than over the cells. Since 0.5.1 the default tolerance of a toy is 1 % instead of 5 %, so toys of similar weight are kept apart. Since 0.6.1 every toy gets a running number when it is taught, and only once you give it a name does it get its own device area with camera pictures and its history.
+> **Version 0.6.2:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight. Since 0.5.0 it evens out that a plate on four cells shows a little less in the middle than over the cells. Since 0.5.1 the default tolerance of a toy is 1 % instead of 5 %, so toys of similar weight are kept apart. Since 0.6.2 every toy gets a running number when it is taught, and only once you give it a name does it get its own device area with camera pictures and its history.
 
 | You want to … | Use |
 |---|---|
@@ -310,7 +310,7 @@ The raw values of the firmware appear on the device page as "Zelle 1" to "Zelle 
 - No scale is ever perfectly still: the HX711 has a noise of about one gram. So that the `Weight` sensor does not write new values to the database all the time, it holds its value as long as the weight only varies by less than the tolerance, and settles on the mean once the scale is steady. If it shows 1 g off after you put a weight on, that is the tolerance, not a calibration error. For finer weighing, lower the tolerance.
 - Without calibration the scale only calculates with a rough estimate, so "steady" already works during calibration. It shows the weight only afterwards.
 - The calibration is stored in Home Assistant (not in the repo) and survives reloads and restarts. Deleting the integration removes it as well.
-- Updating to 0.6.1 gives every existing toy a number once (in the order it is stored in Home Assistant) and its previous name, without a new `toy_named` event firing. Every toy also gets its own device; fetch the pictures for a scale that has been running for a while with the `Take pictures` button.
+- Updating to 0.6.2 gives every existing toy a number once (in the order it is stored in Home Assistant) and its previous name, without a new `toy_named` event firing. Every toy also gets its own device; fetch the pictures for a scale that has been running for a while with the `Take pictures` button.
 
 ## Planned
 

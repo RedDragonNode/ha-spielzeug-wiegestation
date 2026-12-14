@@ -163,6 +163,11 @@ class StationManager:
     async def async_load(self) -> None:
         self.calibration = scale.Calibration.from_dict(await self._store.async_load())
         self._last_number = int((await self._numbers.async_load() or {}).get("last_number", 0))
+        # Die Migration vergibt Nummern direkt in den Daten, ohne den Zähler zu erhöhen: nachziehen und merken,
+        # bevor das letzte so nummerierte Spielzeug gelöscht wird und die Nummer sonst verloren ginge.
+        if (floor := highest_number(self.entry)) > self._last_number:
+            self._last_number = floor
+            await self._numbers.async_save({"last_number": floor})
 
     @property
     def next_number(self) -> int:

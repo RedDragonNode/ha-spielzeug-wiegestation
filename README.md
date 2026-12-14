@@ -19,7 +19,7 @@ Das Projekt hat zwei Teile in einem Repo:
 | **Firmware** (ESPHome) | [`esphome/`](esphome/README.md) | läuft auf dem Board und meldet vier Rohwerte |
 | **Integration** | `custom_components/spielzeug_wiegestation` | rechnet Tara, Eichung, Gewicht, „ruhig“ und „belegt“ |
 
-> **Stand 0.6.1:** Die Waage misst, eicht, meldet Gewicht, Ruhe und Belegung und erkennt angelernte Spielzeuge am Gewicht. Seit 0.5.0 gleicht sie aus, dass eine Platte auf vier Zellen in der Mitte etwas weniger zeigt als über den Zellen. Seit 0.5.1 ist die Standardtoleranz eines Spielzeugs 1 % statt 5 %, damit ähnlich schwere Spielzeuge auseinandergehalten werden. Seit 0.6.1 bekommt jedes Spielzeug beim Anlernen eine fortlaufende Nummer und erst später, wenn du ihm einen Namen gibst, einen eigenen Gerätebereich mit Bildern der Kameras und seinem Verlauf.
+> **Stand 0.6.2:** Die Waage misst, eicht, meldet Gewicht, Ruhe und Belegung und erkennt angelernte Spielzeuge am Gewicht. Seit 0.5.0 gleicht sie aus, dass eine Platte auf vier Zellen in der Mitte etwas weniger zeigt als über den Zellen. Seit 0.5.1 ist die Standardtoleranz eines Spielzeugs 1 % statt 5 %, damit ähnlich schwere Spielzeuge auseinandergehalten werden. Seit 0.6.2 bekommt jedes Spielzeug beim Anlernen eine fortlaufende Nummer und erst später, wenn du ihm einen Namen gibst, einen eigenen Gerätebereich mit Bildern der Kameras und seinem Verlauf.
 
 | Du willst … | Dafür |
 |---|---|
@@ -310,7 +310,7 @@ Die Rohwerte der Firmware sind auf der Geräteseite als „Zelle 1“ bis „Zel
 - Keine Waage steht ganz still: Der HX711 rauscht um etwa ein Gramm. Damit der Sensor `Gewicht` deshalb nicht ständig neue Werte in die Datenbank schreibt, bleibt er stehen, solange das Gewicht nur um weniger als die Toleranz schwankt, und setzt sich auf den Mittelwert, sobald die Waage ruhig ist. Zeigt er nach dem Auflegen eines Gewichts 1 g neben dem Soll, ist das die Toleranz, kein Fehler der Eichung. Wer feiner wiegen will, stellt die Toleranz kleiner.
 - Ohne Eichung rechnet die Waage nur mit einem Richtwert, damit „ruhig“ schon beim Eichen funktioniert. Das Gewicht zeigt sie erst danach.
 - Die Eichung liegt im Speicher von Home Assistant (nicht im Repo) und bleibt beim Neuladen und Neustarten erhalten. Beim Löschen der Integration wird sie mit entfernt.
-- Beim Update auf 0.6.1 bekommt jedes vorhandene Spielzeug einmalig eine Nummer (in der Reihenfolge, wie es in Home Assistant steht) und seinen bisherigen Namen, ohne dass ein neues `toy_named`-Ereignis kommt. Jedes Spielzeug bekommt dabei auch sein eigenes Gerät; die Bilder einer schon länger laufenden Waage holst du mit der Taste `Bilder aufnehmen` nach.
+- Beim Update auf 0.6.2 bekommt jedes vorhandene Spielzeug einmalig eine Nummer (in der Reihenfolge, wie es in Home Assistant steht) und seinen bisherigen Namen, ohne dass ein neues `toy_named`-Ereignis kommt. Jedes Spielzeug bekommt dabei auch sein eigenes Gerät; die Bilder einer schon länger laufenden Waage holst du mit der Taste `Bilder aufnehmen` nach.
 
 ## Geplant
 
