@@ -40,17 +40,15 @@
       "step": {
         "user": {
           "title": "Spielzeug anlernen",
-          "description": "Lege das Spielzeug allein auf die Waage und warte, bis „Waage ruhig“ an ist. Das gemessene Gewicht (gerade {current} g) ist schon eingetragen. Gib dem Spielzeug einen Namen. Die Toleranz bestimmt, wie weit das Gewicht abweichen darf, damit es noch als dieses Spielzeug gilt. Lässt du sie leer, sind es 1 % des Gewichts, mindestens 3 g. Leichter als {min} g geht nicht, das ist die Schwelle „Belegt und Erkennung ab“ in den Einstellungen.",
+          "description": "Lege das Spielzeug allein auf die Waage und warte, bis „Waage ruhig“ an ist. Das gemessene Gewicht (gerade {current} g) ist schon eingetragen. Beim Speichern bekommt es die Nummer {number} und heißt „Spielzeug Nr. {number}“, bis du ihm unter „Neu konfigurieren“ einen Namen gibst. Die Nummer bleibt auch danach. Die Toleranz bestimmt, wie weit das Gewicht abweichen darf, damit es noch als dieses Spielzeug gilt. Lässt du sie leer, sind es 1 % des Gewichts, mindestens 3 g. Leichter als {min} g geht nicht, das ist die Schwelle „Belegt und Erkennung ab“ in den Einstellungen.",
           "data": {
-            "name": "Name",
             "weight_g": "Gewicht (Gramm)",
-            "tolerance_g": "Toleranz (Gramm)",
-            "description": "Beschreibung (optional)"
+            "tolerance_g": "Toleranz (Gramm)"
           }
         },
         "reconfigure": {
-          "title": "Spielzeug ändern",
-          "description": "Ändere Name, Gewicht oder Toleranz. Auf der Waage liegt gerade {current} g (leer, wenn sie nicht ruhig oder nicht geeicht ist). Lässt du die Toleranz leer, sind es 1 % des Gewichts, mindestens 3 g. Leichter als {min} g geht nicht.",
+          "title": "Spielzeug benennen oder ändern",
+          "description": "Gib Spielzeug Nr. {number} seinen Namen oder ändere Gewicht, Toleranz und Beschreibung. Hat es zum ersten Mal einen Namen, meldet die Integration das mit seinen Bildern, zum Beispiel für einen Discord-Post. Auf der Waage liegt gerade {current} g (leer, wenn sie nicht ruhig oder nicht geeicht ist). Lässt du die Toleranz leer, sind es 1 % des Gewichts, mindestens 3 g. Leichter als {min} g geht nicht.",
           "data": {
             "name": "Name",
             "weight_g": "Gewicht (Gramm)",
@@ -60,7 +58,6 @@
         }
       },
       "error": {
-        "name_missing": "Gib dem Spielzeug einen Namen.",
         "name_exists": "Es gibt schon ein Spielzeug mit diesem Namen.",
         "too_light": "Das ist leichter als die Schwelle „Belegt und Erkennung ab“ ({min} g). Die Waage würde es nicht erkennen.",
         "overlap": "Das Gewicht passt auch zu „{other}“. Ändere Gewicht oder Toleranz, damit sich die beiden nicht überschneiden."
@@ -75,6 +72,7 @@
         "menu_options": {
           "calibrate": "Waage eichen",
           "settings": "Schwellen einstellen",
+          "images": "Kameras und Bilder",
           "reset_calibration": "Eichung zurücksetzen"
         }
       },
@@ -85,6 +83,22 @@
           "stable_seconds": "Ruhig nach (Sekunden)",
           "stable_tolerance_g": "Toleranz für „ruhig“ und Anzeige (Gramm)",
           "occupied_g": "Belegt und Erkennung ab (Gramm)"
+        }
+      },
+      "images": {
+        "title": "Kameras und Bilder",
+        "description": "Beim Anlernen holt die Integration von jeder eingetragenen Kamera ein Bild und legt es im Ordner ab. Die Datei beginnt mit dem Kürzel der Kamera, dann folgt die Nummer des Spielzeugs, zum Beispiel `VL_007.jpg`. Die Bilder stehen auf der Geräteseite des Spielzeugs. Ohne Ordner kommen sie nach {folder}. Liefert eine Kamera ein neues Standbild nur auf Knopfdruck (wie bei ring-mqtt), trag die Knöpfe ein: Sie werden zuerst gedrückt, drei Sekunden später kommen die Bilder.",
+        "data": {
+          "image_dir": "Ordner für die Bilder (voller Pfad)",
+          "camera_1": "Kamera 1",
+          "prefix_1": "Kürzel Kamera 1",
+          "camera_2": "Kamera 2",
+          "prefix_2": "Kürzel Kamera 2",
+          "camera_3": "Kamera 3",
+          "prefix_3": "Kürzel Kamera 3",
+          "camera_4": "Kamera 4",
+          "prefix_4": "Kürzel Kamera 4",
+          "snapshot_buttons": "Knöpfe für ein frisches Bild (optional)"
         }
       },
       "reset_calibration": {
@@ -122,7 +136,9 @@
     "error": {
       "not_stable": "Die Waage ist noch nicht ruhig. Warte zwei Sekunden, bis nichts mehr wackelt, und versuche es noch einmal.",
       "no_data": "Die Zellen melden gerade keine Werte. Läuft das ESPHome-Gerät, und sind die Sensoren verfügbar?",
-      "no_load": "Es wurde fast keine Änderung gemessen. Liegt das Gewicht auf der Platte, und sind die Zellen angeschlossen?"
+      "no_load": "Es wurde fast keine Änderung gemessen. Liegt das Gewicht auf der Platte, und sind die Zellen angeschlossen?",
+      "folder_not_absolute": "Gib den Ordner als vollen Pfad an, zum Beispiel /media/Spielzeug.",
+      "prefix_duplicate": "Zwei Kameras haben dasselbe Kürzel. Ihre Bilder würden sich gegenseitig überschreiben."
     },
     "abort": {
       "calibration_saved": "Die Waage ist geeicht. Die größte Abweichung von den aufgelegten Gewichten beträgt {details} %. Jetzt kannst du bei Bedarf mit der Taste „Tara“ eine Schale auf null setzen.",
@@ -163,6 +179,14 @@
     "button": {
       "tare": {
         "name": "Tara"
+      },
+      "capture_images": {
+        "name": "Bilder aufnehmen"
+      }
+    },
+    "image": {
+      "toy_image": {
+        "name": "Bild {camera}"
       }
     }
   },

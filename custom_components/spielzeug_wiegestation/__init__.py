@@ -10,10 +10,10 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_THREAD, DOMAIN, SERVICE_SET_TOY_THREAD, SUBENTRY_TOY
-from .manager import StationManager, calibration_store
+from .const import CONF_NAME, CONF_NUMBER, CONF_THREAD, DOMAIN, MINOR_VERSION, SERVICE_SET_TOY_THREAD, SUBENTRY_TOY
+from .manager import StationManager, calibration_store, numbers_store
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.IMAGE]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type WiegestationConfigEntry = ConfigEntry[StationManager]
@@ -38,6 +38,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
 
     hass.services.async_register(DOMAIN, SERVICE_SET_TOY_THREAD, set_toy_thread, schema=SET_TOY_THREAD_SCHEMA)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.2: Jedes Spielzeug bekommt eine Nummer (in der Reihenfolge des Anlernens) und seinen Namen in die Daten."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        number = 0
+        for subentry in list(entry.subentries.values()):
+            if subentry.subentry_type != SUBENTRY_TOY:
+                continue
+            number += 1
+            hass.config_entries.async_update_subentry(
+                entry, subentry, data={CONF_NAME: subentry.title, CONF_NUMBER: number, **subentry.data}
+            )
+        hass.config_entries.async_update_entry(entry, minor_version=MINOR_VERSION)
     return True
 
 
@@ -66,5 +83,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: WiegestationConfigEntry
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Beim Löschen der Integration auch die gespeicherte Eichung entfernen."""
+    """Beim Löschen der Integration auch die gespeicherte Eichung und die Nummern entfernen. Bilder bleiben liegen."""
     await calibration_store(hass, entry.entry_id).async_remove()
+    await numbers_store(hass, entry.entry_id).async_remove()

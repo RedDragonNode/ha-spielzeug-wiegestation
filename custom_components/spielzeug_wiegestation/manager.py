@@ -13,10 +13,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.storage import Store
 
-from . import scale
+from . import images, scale
 from .const import (
     CONF_CELLS,
     CONF_DESCRIPTION,
+    CONF_NAME,
+    CONF_NUMBER,
     CONF_TAUGHT,
     CONF_THREAD,
     CONF_TOLERANCE,
@@ -27,11 +29,13 @@ from .const import (
     DOMAIN,
     EVENT_TOY_CHANGED,
     EVENT_TOY_DELETED,
+    EVENT_TOY_NAMED,
     EVENT_TOY_PLACED,
     EVENT_TOY_REMOVED,
     EVENT_TOY_TAUGHT,
     EVENT_UNKNOWN_PLACED,
     EVENT_UNKNOWN_REMOVED,
+    NUMBERS_KEY,
     OCCUPIED_RELEASE,
     OPT_OCCUPIED,
     OPT_STABLE_SECONDS,
@@ -57,6 +61,28 @@ def calibration_store(hass: HomeAssistant, entry_id: str) -> Store:
     return Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}.{entry_id}")
 
 
+def numbers_store(hass: HomeAssistant, entry_id: str) -> Store:
+    return Store(hass, STORAGE_VERSION, f"{NUMBERS_KEY}.{entry_id}")
+
+
+def numbered_title(hass: HomeAssistant, number: int) -> str:
+    """Titel eines Spielzeugs ohne Namen, in der Sprache von HA."""
+    return f"Spielzeug Nr. {number}" if hass.config.language.startswith("de") else f"Toy no. {number}"
+
+
+def toy_name(subentry: ConfigSubentry) -> str:
+    """Der Name, den der Nutzer gegeben hat, leer, solange das Spielzeug noch keinen hat."""
+    return str(subentry.data.get(CONF_NAME, subentry.title)).strip()
+
+
+def toy_number(subentry: ConfigSubentry) -> int:
+    return int(subentry.data.get(CONF_NUMBER, 0))
+
+
+def highest_number(entry: ConfigEntry) -> int:
+    return max((toy_number(sub) for sub in entry.subentries.values() if sub.subentry_type == SUBENTRY_TOY), default=0)
+
+
 def toys_of(entry: ConfigEntry) -> list[Toy]:
     """Die angelernten Spielzeuge: ein Untereintrag je Spielzeug."""
     return [
@@ -74,6 +100,8 @@ def toy_card(entry: ConfigEntry, subentry: ConfigSubentry) -> dict[str, object]:
         "station": entry.title,
         "toy": subentry.title,
         "toy_id": subentry.subentry_id,
+        "number": toy_number(subentry),
+        "name": toy_name(subentry),
         "weight": float(data[CONF_WEIGHT]),
         "tolerance": float(data[CONF_TOLERANCE]),
         "description": str(data.get(CONF_DESCRIPTION, "")),
@@ -88,6 +116,20 @@ def cards_of(entry: ConfigEntry) -> dict[str, dict[str, object]]:
     }
 
 
+async def async_announce_named(hass: HomeAssistant, entry: ConfigEntry, toy_id: str) -> None:
+    """Meldet, dass ein Spielzeug seinen Namen hat, mit dem Steckbrief und den Bildern vom Anlernen.
+
+    Läuft die Aufnahme der Bilder noch, kommt die Meldung erst danach.
+    """
+    await images.async_wait_for_capture(hass, toy_id)
+    subentry = entry.subentries.get(toy_id)
+    if subentry is None or not toy_name(subentry):
+        return  # inzwischen gelöscht oder der Name ist wieder weg
+    card = toy_card(entry, subentry)
+    card["images"] = await images.async_image_references(hass, entry, toy_number(subentry))
+    hass.bus.async_fire(EVENT_TOY_NAMED, card)
+
+
 class StationManager:
     """Hält Eichung und aktuelle Werte und meldet Änderungen an die Entities."""
 
@@ -99,6 +141,8 @@ class StationManager:
         self.calibration = scale.Calibration()
         self.raws: list[float] | None = None
         self._store = calibration_store(hass, entry.entry_id)
+        self._numbers = numbers_store(hass, entry.entry_id)
+        self._last_number = 0
         self._tracker = scale.StabilityTracker(
             float(entry.options.get(OPT_STABLE_SECONDS, DEFAULT_STABLE_SECONDS)),
             float(entry.options.get(OPT_STABLE_TOLERANCE, DEFAULT_STABLE_TOLERANCE)),
@@ -118,6 +162,19 @@ class StationManager:
     # ------------------------------------------------------------- Laden, Starten, Stoppen
     async def async_load(self) -> None:
         self.calibration = scale.Calibration.from_dict(await self._store.async_load())
+        self._last_number = int((await self._numbers.async_load() or {}).get("last_number", 0))
+
+    @property
+    def next_number(self) -> int:
+        """Die Nummer, die das nächste Spielzeug bekäme. Auch die Nummer eines gelöschten kommt nicht wieder."""
+        return max(self._last_number, highest_number(self.entry)) + 1
+
+    async def async_next_number(self) -> int:
+        """Vergibt die nächste Nummer und merkt sie sich."""
+        number = self.next_number
+        self._last_number = number
+        await self._numbers.async_save({"last_number": number})
+        return number
 
     @callback
     def async_start(self) -> None:
@@ -275,17 +332,23 @@ class StationManager:
     def async_update_toys(self) -> bool:
         """Spielzeuge wurden angelernt, geändert oder gelöscht: meldet es und sagt, ob die Erkennung neu laden muss.
 
-        Eine Änderung der Beschreibung oder des Threads ändert nur den Steckbrief, die Erkennung läuft weiter.
+        Eine Änderung der Beschreibung oder des Threads ändert nur den Steckbrief, die Erkennung läuft weiter. Ein neues
+        Spielzeug bekommt seine Bilder. Hat ein Spielzeug zum ersten Mal einen Namen, folgt `toy_named`.
         """
         new = cards_of(self.entry)
         for toy_id, card in new.items():
             old = self.cards.get(toy_id)
             if old is None:
                 self.hass.bus.async_fire(EVENT_TOY_TAUGHT, card)
+                if images.camera_slots(self.entry.options):
+                    images.start_capture(self.hass, self.entry, toy_id)
             elif {key: value for key, value in old.items() if key != "thread_id"} != {
                 key: value for key, value in card.items() if key != "thread_id"
             }:
                 self.hass.bus.async_fire(EVENT_TOY_CHANGED, card)
+            if card["name"] and not (old or {}).get("name"):
+                # nicht an den Eintrag gebunden: die Waage lädt gleich neu, die Meldung soll trotzdem kommen
+                self.hass.async_create_task(async_announce_named(self.hass, self.entry, toy_id))
         for toy_id, card in self.cards.items():
             if toy_id not in new:
                 self.hass.bus.async_fire(EVENT_TOY_DELETED, card)

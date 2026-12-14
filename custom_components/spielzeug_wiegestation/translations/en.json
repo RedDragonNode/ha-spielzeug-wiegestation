@@ -40,17 +40,15 @@
       "step": {
         "user": {
           "title": "Teach a toy",
-          "description": "Put the toy alone on the scale and wait until \"Scale steady\" is on. The measured weight (currently {current} g) is already filled in. Give the toy a name. The tolerance sets how far the weight may differ for it to still count as this toy. If you leave it empty it is 1 % of the weight, at least 3 g. Nothing lighter than {min} g works, that is the \"Occupied and recognition from\" threshold in the settings.",
+          "description": "Put the toy on the scale on its own and wait until \"Scale steady\" is on. The measured weight (currently {current} g) is already filled in. When you save, it gets number {number} and is called \"Toy no. {number}\" until you give it a name under \"Reconfigure\". The number stays after that. The tolerance sets how far the weight may differ for it to still count as this toy. If you leave it empty it is 1 % of the weight, at least 3 g. Nothing lighter than {min} g works, that is the \"Occupied and recognition from\" threshold in the settings.",
           "data": {
-            "name": "Name",
             "weight_g": "Weight (grams)",
-            "tolerance_g": "Tolerance (grams)",
-            "description": "Description (optional)"
+            "tolerance_g": "Tolerance (grams)"
           }
         },
         "reconfigure": {
-          "title": "Change toy",
-          "description": "Change the name, weight or tolerance. The scale currently holds {current} g (empty if it is not steady or not calibrated). If you leave the tolerance empty it is 1 % of the weight, at least 3 g. Nothing lighter than {min} g works.",
+          "title": "Name or change the toy",
+          "description": "Give toy no. {number} its name or change weight, tolerance and description. When it gets a name for the first time, the integration announces it with its pictures, for example for a Discord post. The scale currently holds {current} g (empty if it is not steady or not calibrated). If you leave the tolerance empty it is 1 % of the weight, at least 3 g. Nothing lighter than {min} g works.",
           "data": {
             "name": "Name",
             "weight_g": "Weight (grams)",
@@ -60,7 +58,6 @@
         }
       },
       "error": {
-        "name_missing": "Give the toy a name.",
         "name_exists": "There is already a toy with this name.",
         "too_light": "That is lighter than the \"Occupied and recognition from\" threshold ({min} g). The scale would not recognise it.",
         "overlap": "The weight also fits \"{other}\". Change the weight or the tolerance so the two do not overlap."
@@ -75,6 +72,7 @@
         "menu_options": {
           "calibrate": "Calibrate the scale",
           "settings": "Set thresholds",
+          "images": "Cameras and pictures",
           "reset_calibration": "Reset calibration"
         }
       },
@@ -85,6 +83,22 @@
           "stable_seconds": "Steady after (seconds)",
           "stable_tolerance_g": "Tolerance for \"steady\" and display (grams)",
           "occupied_g": "Occupied and recognition from (grams)"
+        }
+      },
+      "images": {
+        "title": "Cameras and pictures",
+        "description": "When a toy is taught, the integration takes a picture from every camera listed here and stores it in the folder. The file starts with the camera's short code, followed by the toy's number, for example `VL_007.jpg`. The pictures show on the toy's device page. Without a folder they go to {folder}. If a camera only takes a new still image when a button is pressed (as with ring-mqtt), add those buttons: they are pressed first, the pictures are fetched three seconds later.",
+        "data": {
+          "image_dir": "Folder for the pictures (full path)",
+          "camera_1": "Camera 1",
+          "prefix_1": "Short code camera 1",
+          "camera_2": "Camera 2",
+          "prefix_2": "Short code camera 2",
+          "camera_3": "Camera 3",
+          "prefix_3": "Short code camera 3",
+          "camera_4": "Camera 4",
+          "prefix_4": "Short code camera 4",
+          "snapshot_buttons": "Buttons for a fresh picture (optional)"
         }
       },
       "reset_calibration": {
@@ -122,7 +136,9 @@
     "error": {
       "not_stable": "The scale is not steady yet. Wait two seconds until nothing wobbles and try again.",
       "no_data": "The cells are not reporting values. Is the ESPHome device running, and are the sensors available?",
-      "no_load": "Almost no change was measured. Is the weight on the plate, and are the cells connected?"
+      "no_load": "Almost no change was measured. Is the weight on the plate, and are the cells connected?",
+      "folder_not_absolute": "Enter the folder as a full path, for example /media/toys.",
+      "prefix_duplicate": "Two cameras have the same short code. Their pictures would overwrite each other."
     },
     "abort": {
       "calibration_saved": "The scale is calibrated. The largest deviation from the weights you put on is {details} %. If needed, set a tray to zero with the \"Tare\" button.",
@@ -163,6 +179,14 @@
     "button": {
       "tare": {
         "name": "Tare"
+      },
+      "capture_images": {
+        "name": "Take pictures"
+      }
+    },
+    "image": {
+      "toy_image": {
+        "name": "Picture {camera}"
       }
     }
   },

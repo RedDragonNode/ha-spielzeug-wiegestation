@@ -50,7 +50,7 @@ def test_readme_documents_every_event_the_code_fires(name: str) -> None:
     events = {
         f"spielzeug_wiegestation_{kind}" for kind in re.findall(r'^EVENT_\w+ = f"\{DOMAIN\}_(\w+)"', constants, re.M)
     }
-    assert len(events) == 7
+    assert len(events) == 8
     text = (ROOT / name).read_text(encoding="utf-8")
     for event in events:
         assert f"`{event}`" in text, event
@@ -59,6 +59,8 @@ def test_readme_documents_every_event_the_code_fires(name: str) -> None:
 EVENT_FIELDS = {
     "toy",
     "toy_id",
+    "number",
+    "name",
     "weight",
     "tolerance",
     "total",
@@ -67,6 +69,7 @@ EVENT_FIELDS = {
     "description",
     "taught_at",
     "thread_id",
+    "images",
 }
 
 

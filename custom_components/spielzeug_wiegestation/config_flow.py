@@ -19,6 +19,7 @@ from homeassistant.helpers import selector
 
 from . import scale
 from .const import (
+    CAMERA_SLOTS,
     CELL_COUNT,
     CONF_CELLS,
     CONF_NAME,
@@ -30,11 +31,16 @@ from .const import (
     FIELD_CELL,
     MAX_FIT_ERROR_PERCENT,
     MINOR_VERSION,
+    OPT_CAMERA,
+    OPT_IMAGE_DIR,
     OPT_OCCUPIED,
+    OPT_PREFIX,
+    OPT_SNAPSHOT_BUTTONS,
     OPT_STABLE_SECONDS,
     OPT_STABLE_TOLERANCE,
     SUBENTRY_TOY,
 )
+from .images import clean_prefix, default_image_dir
 from .manager import StationManager
 from .subentry_flow import ToyFlow
 
@@ -161,12 +167,19 @@ class WiegestationOptionsFlow(OptionsFlow):
         return None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
-        return self.async_show_menu(step_id="init", menu_options=["calibrate", "settings", "reset_calibration"])
+        return self.async_show_menu(
+            step_id="init", menu_options=["calibrate", "settings", "images", "reset_calibration"]
+        )
+
+    def _save_options(self, keys: list[str], values: dict[str, Any]) -> Any:
+        """Speichert die Felder eines Formulars, die übrigen Optionen bleiben, wie sie sind."""
+        options = {key: value for key, value in self.config_entry.options.items() if key not in keys}
+        return self.async_create_entry(data={**options, **{key: values[key] for key in keys if key in values}})
 
     # ------------------------------------------------------------- Schwellen
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> Any:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            return self._save_options([OPT_STABLE_SECONDS, OPT_STABLE_TOLERANCE, OPT_OCCUPIED], user_input)
         options = self.config_entry.options
         schema = vol.Schema(
             {
@@ -182,6 +195,49 @@ class WiegestationOptionsFlow(OptionsFlow):
         }
         return self.async_show_form(
             step_id="settings", data_schema=self.add_suggested_values_to_schema(schema, suggested)
+        )
+
+    # ------------------------------------------------------------- Kameras und Bilder
+    async def async_step_images(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Von welchen Kameras beim Anlernen ein Bild kommt, wohin es geht und wie die Datei anfängt."""
+        keys = [OPT_IMAGE_DIR, OPT_SNAPSHOT_BUTTONS]
+        for index in range(1, CAMERA_SLOTS + 1):
+            keys += [f"{OPT_CAMERA}{index}", f"{OPT_PREFIX}{index}"]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = {key: value for key, value in user_input.items() if value not in (None, "", [])}
+            folder = str(values.get(OPT_IMAGE_DIR, "")).strip()
+            prefixes: list[str] = []
+            for index in range(1, CAMERA_SLOTS + 1):
+                if values.get(f"{OPT_CAMERA}{index}"):
+                    prefix = clean_prefix(values.get(f"{OPT_PREFIX}{index}")) or str(index)
+                    values[f"{OPT_PREFIX}{index}"] = prefix
+                    prefixes.append(prefix.casefold())
+                else:
+                    values.pop(f"{OPT_PREFIX}{index}", None)
+            if folder and not folder.startswith("/"):
+                errors[OPT_IMAGE_DIR] = "folder_not_absolute"
+            elif len(set(prefixes)) != len(prefixes):
+                errors["base"] = "prefix_duplicate"
+            else:
+                if folder:
+                    values[OPT_IMAGE_DIR] = folder.rstrip("/") or "/"
+                return self._save_options(keys, values)
+        fields: dict[Any, Any] = {vol.Optional(OPT_IMAGE_DIR): selector.TextSelector()}
+        for index in range(1, CAMERA_SLOTS + 1):
+            fields[vol.Optional(f"{OPT_CAMERA}{index}")] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="camera")
+            )
+            fields[vol.Optional(f"{OPT_PREFIX}{index}")] = selector.TextSelector()
+        fields[vol.Optional(OPT_SNAPSHOT_BUTTONS)] = selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="button", multiple=True)
+        )
+        suggested = user_input if user_input is not None else dict(self.config_entry.options)
+        return self.async_show_form(
+            step_id="images",
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested),
+            errors=errors,
+            description_placeholders={"folder": str(default_image_dir(self.hass))},
         )
 
     # ------------------------------------------------------------- Zurücksetzen

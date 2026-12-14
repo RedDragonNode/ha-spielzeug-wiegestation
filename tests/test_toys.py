@@ -23,6 +23,7 @@ from custom_components.spielzeug_wiegestation.const import (
     DOMAIN,
     EVENT_TOY_CHANGED,
     EVENT_TOY_DELETED,
+    EVENT_TOY_NAMED,
     EVENT_TOY_PLACED,
     EVENT_TOY_REMOVED,
     EVENT_TOY_TAUGHT,
@@ -255,9 +256,9 @@ async def test_diagnostics_list_the_toys_and_what_is_on_the_plate(hass, clock: C
     entry, _manager = await station(hass, clock)
     await put(hass, clock, 250.0)
     data = await async_get_config_entry_diagnostics(hass, entry)
-    assert data["toys"] == [
-        {"name": "Teddy", "weight_g": 250.0, "tolerance_g": 12.5},
-        {"name": "Auto", "weight_g": 80.0, "tolerance_g": 4.0},
+    assert data["toys"] == [  # beide sind über die Migration durchgelaufen und haben darum schon eine Nummer
+        {"name": "Teddy", "number": 1, "weight_g": 250.0, "tolerance_g": 12.5},
+        {"name": "Auto", "number": 2, "weight_g": 80.0, "tolerance_g": 4.0},
     ]
     assert [item["name"] for item in data["on_plate"]] == ["Teddy"]
     assert data["on_plate"][0]["weight_g"] == pytest.approx(250.0, abs=0.1)
@@ -282,31 +283,69 @@ async def test_teaching_a_toy_fills_in_the_measured_weight(hass, clock: Clock) -
     assert result["type"] is FlowResultType.FORM
     assert suggested(result) == {"weight_g": pytest.approx(120.4, abs=0.1)}
     assert result["description_placeholders"]["current"] == "120.4"
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "Bagger", "weight_g": 120.4}
-    )
+    assert result["description_placeholders"]["number"] == "1"
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"weight_g": 120.4})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     (subentry,) = entry.subentries.values()
-    assert subentry.title == "Bagger"
+    assert subentry.title == "Toy no. 1"  # noch ohne Namen
     assert dict(subentry.data) == {  # Toleranz 1 % des Gewichts, mindestens 3 g, Datum von heute
+        "name": "",
+        "number": 1,
         "weight_g": 120.4,
         "tolerance_g": 3.0,
         "description": "",
         "taught_at": dt_util.now().date().isoformat(),
     }
     await hass.async_block_till_done()
-    assert [toy.name for toy in entry.runtime_data.toys] == ["Bagger"]
+    assert [toy.name for toy in entry.runtime_data.toys] == ["Toy no. 1"]
 
 
 async def test_teaching_keeps_an_explicit_tolerance(hass, clock: Clock) -> None:
     entry, _manager = await station(hass, clock, toys=())
     result = await open_flow(hass, entry)
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "Ball", "weight_g": 30.0, "tolerance_g": 7.0}
+        result["flow_id"], {"weight_g": 30.0, "tolerance_g": 7.0}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     data = dict(next(iter(entry.subentries.values())).data)
     assert (data["weight_g"], data["tolerance_g"]) == (30.0, 7.0)
+
+
+async def test_teaching_twice_gives_rising_numbers_that_do_not_repeat_after_deleting(hass, clock: Clock) -> None:
+    entry, _manager = await station(hass, clock, toys=())
+    for weight in (30.0, 40.0):
+        result = await open_flow(hass, entry)
+        await hass.config_entries.subentries.async_configure(result["flow_id"], {"weight_g": weight})
+    numbers = sorted(sub.data["number"] for sub in entry.subentries.values())
+    assert numbers == [1, 2]
+    first_id = next(sub.subentry_id for sub in entry.subentries.values() if sub.data["number"] == 1)
+    hass.config_entries.async_remove_subentry(entry, first_id)
+    await hass.async_block_till_done()
+    result = await open_flow(hass, entry)
+    await hass.config_entries.subentries.async_configure(result["flow_id"], {"weight_g": 50.0})
+    numbers = sorted(sub.data["number"] for sub in entry.subentries.values())
+    assert numbers == [2, 3]  # die 1 kommt nicht wieder
+
+
+async def test_naming_a_toy_keeps_its_number_and_fires_named(hass, clock: Clock) -> None:
+    entry, _manager = await station(hass, clock, toys=())
+    result = await open_flow(hass, entry)
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"weight_g": 120.4})
+    (subentry,) = entry.subentries.values()
+    await hass.async_block_till_done()
+    named = async_capture_events(hass, EVENT_TOY_NAMED)
+    result = await open_flow(hass, entry, SOURCE_RECONFIGURE, subentry.subentry_id)
+    assert result["description_placeholders"]["number"] == "1"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Bagger", "weight_g": 120.4}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    toy = entry.subentries[subentry.subentry_id]
+    assert (toy.title, toy.data["name"], toy.data["number"]) == ("Bagger", "Bagger", 1)
+    await hass.async_block_till_done()
+    assert [event.data["name"] for event in named] == ["Bagger"]
+    assert named[0].data["number"] == 1
+    assert named[0].data["images"] == []  # keine Kameras eingetragen
 
 
 async def test_teaching_without_a_steady_scale_leaves_the_weight_empty(hass, clock: Clock) -> None:
@@ -321,14 +360,12 @@ async def test_teaching_without_a_steady_scale_leaves_the_weight_empty(hass, clo
 @pytest.mark.parametrize(
     ("fields", "errors"),
     [
-        ({"name": "   ", "weight_g": 100.0}, {"name": "name_missing"}),
-        ({"name": "teddy", "weight_g": 100.0}, {"name": "name_exists"}),
-        ({"name": "Feder", "weight_g": 3.0}, {"weight_g": "too_light"}),
-        ({"name": "Bär", "weight_g": 255.0}, {"base": "overlap"}),
-        ({"name": "Bär", "weight_g": 100.0, "tolerance_g": 200.0}, {"base": "overlap"}),
+        ({"weight_g": 3.0}, {"weight_g": "too_light"}),
+        ({"weight_g": 255.0}, {"base": "overlap"}),
+        ({"weight_g": 100.0, "tolerance_g": 200.0}, {"base": "overlap"}),
     ],
 )
-async def test_teaching_checks_name_weight_and_overlap(hass, clock: Clock, fields, errors) -> None:
+async def test_teaching_checks_weight_and_overlap(hass, clock: Clock, fields, errors) -> None:
     entry, _manager = await station(hass, clock)
     result = await open_flow(hass, entry)
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], fields)
@@ -337,6 +374,21 @@ async def test_teaching_checks_name_weight_and_overlap(hass, clock: Clock, field
     if "base" in errors:
         assert result["description_placeholders"]["other"] in ("Teddy", "Auto")
     assert len(entry.subentries) == 2  # nichts wurde angelegt
+
+
+@pytest.mark.parametrize(
+    ("fields", "errors"),
+    [
+        ({"name": "teddy", "weight_g": 80.0}, {"name": "name_exists"}),
+        ({"name": "Bär", "weight_g": 255.0}, {"base": "overlap"}),  # Auto selbst zählt nicht, Teddys Gewicht passt
+    ],
+)
+async def test_reconfiguring_checks_name_and_overlap(hass, clock: Clock, fields, errors) -> None:
+    entry, _manager = await station(hass, clock)
+    result = await open_flow(hass, entry, SOURCE_RECONFIGURE, "auto")
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], fields)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == errors
 
 
 async def test_reconfiguring_a_toy_changes_name_weight_and_tolerance(hass, clock: Clock) -> None:
@@ -356,22 +408,26 @@ async def test_reconfiguring_a_toy_changes_name_weight_and_tolerance(hass, clock
 
 
 # --------------------------------------------------------------------------- Geräte
-async def test_toy_sensors_join_the_device_of_the_cells(hass, clock: Clock) -> None:
+async def test_toy_devices_hang_off_the_device_of_the_cells(hass, clock: Clock) -> None:
     device_id = register_esphome_cells(hass)
     entry, _manager = await station(hass, clock)
     registry = er.async_get(hass)
-    for domain, key in (("binary_sensor", "toy_teddy"), ("binary_sensor", "toy_auto"), ("sensor", "weight")):
-        assert registry.async_get(entity_id_of(hass, entry, domain, key)).device_id == device_id, key
-    assert len(dr.async_get(hass).devices) == 1  # nur die Geräteseite der Zellen
+    devices = dr.async_get(hass)
+    assert registry.async_get(entity_id_of(hass, entry, "sensor", "weight")).device_id == device_id
+    teddy = devices.async_get(registry.async_get(entity_id_of(hass, entry, "binary_sensor", "toy_teddy")).device_id)
+    assert teddy.id != device_id
+    assert teddy.via_device_id == device_id
+    assert len(devices.devices) == 3  # die Zellen, Teddy, Auto
 
 
-async def test_without_a_device_every_toy_gets_its_own(hass, clock: Clock) -> None:
+async def test_without_a_device_every_toy_still_gets_its_own_linked_to_the_station(hass, clock: Clock) -> None:
     entry, _manager = await station(hass, clock)
     registry = er.async_get(hass)
     devices = dr.async_get(hass)
-    station_device = registry.async_get(entity_id_of(hass, entry, "sensor", "weight")).device_id
+    station_device_id = registry.async_get(entity_id_of(hass, entry, "sensor", "weight")).device_id
     teddy = devices.async_get(registry.async_get(entity_id_of(hass, entry, "binary_sensor", "toy_teddy")).device_id)
-    assert teddy.id != station_device
+    assert teddy.id != station_device_id
+    assert teddy.via_device_id == station_device_id
     assert (teddy.name, teddy.identifiers) == ("Teddy", {(DOMAIN, "teddy")})
     assert entity_id_of(hass, entry, "binary_sensor", "toy_teddy") == "binary_sensor.teddy"
 
@@ -390,9 +446,7 @@ async def test_teaching_a_toy_fires_the_event_with_its_card(hass, clock: Clock) 
     entry, manager = await station(hass, clock, toys=())
     taught = async_capture_events(hass, EVENT_TOY_TAUGHT)
     result = await open_flow(hass, entry)
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "Bagger", "weight_g": 120.0, "description": "  Gelb, mit Schaufel  "}
-    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"weight_g": 120.0})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     (subentry,) = entry.subentries.values()
@@ -400,11 +454,13 @@ async def test_teaching_a_toy_fires_the_event_with_its_card(hass, clock: Clock) 
         {
             "entry_id": entry.entry_id,
             "station": "Spielzeug Wiegestation",
-            "toy": "Bagger",
+            "toy": "Toy no. 1",  # noch ohne Namen
             "toy_id": subentry.subentry_id,
+            "number": 1,
+            "name": "",
             "weight": 120.0,
             "tolerance": 3.0,  # 1 % von 120 g, mindestens 3 g
-            "description": "Gelb, mit Schaufel",
+            "description": "",
             "taught_at": dt_util.now().date().isoformat(),
             "thread_id": "",
         }

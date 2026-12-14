@@ -117,7 +117,7 @@ async def test_no_suggestion_without_all_four_cells(hass, names) -> None:
 async def open_menu(hass, entry) -> str:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    assert set(result["menu_options"]) == {"calibrate", "settings", "reset_calibration"}
+    assert set(result["menu_options"]) == {"calibrate", "settings", "images", "reset_calibration"}
     return result["flow_id"]
 
 

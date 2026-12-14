@@ -19,7 +19,7 @@ The project has two parts in one repo:
 | **Firmware** (ESPHome) | [`esphome/`](esphome/README.md) | runs on the board and reports four raw values |
 | **Integration** | `custom_components/spielzeug_wiegestation` | calculates tare, calibration, weight, "steady" and "occupied" |
 
-> **Version 0.5.1:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight. Since 0.5.0 it evens out that a plate on four cells shows a little less in the middle than over the cells. Since 0.5.1 the default tolerance of a toy is 1 % instead of 5 %, so toys of similar weight are kept apart.
+> **Version 0.6.0:** The scale measures, calibrates, reports weight, steadiness and occupancy, and recognises taught toys by weight. Since 0.5.0 it evens out that a plate on four cells shows a little less in the middle than over the cells. Since 0.5.1 the default tolerance of a toy is 1 % instead of 5 %, so toys of similar weight are kept apart. Since 0.6.0 every toy gets a running number when it is taught, and only once you give it a name does it get its own device area with camera pictures and its history.
 
 | You want to … | Use |
 |---|---|
@@ -98,7 +98,11 @@ You set the **tare** with the `Tare` button: put a tray on, press the button, th
 
 The scale recognises toys by **weight** only, not by where they sit on the plate. When it has become steady, it compares its weight with that of the last steady period. The difference is what was put on or taken off. If it fits a taught toy (weight plus or minus tolerance), it is that toy.
 
-**Teaching:** Put the toy alone on the scale and wait until `Scale steady` is on. Then *Settings → Devices & services → Spielzeug Wiegestation → Teach a toy*. The measured weight is already filled in, you only give it a name. The **tolerance** sets how far the weight may differ (empty = 1 % of the weight, at least 3 g). You can also enter a **description**, it belongs to the profile card. Every toy gets a sensor that is `on` while it lies on the plate. You change name, weight and tolerance on the toy's entry, and delete it there too.
+**Teaching:** Put the toy alone on the scale and wait until `Scale steady` is on. Then *Settings → Devices & services → Spielzeug Wiegestation → Teach a toy*. The measured weight is already filled in. When you save, the toy gets a **running number** and is called "Toy no. 7" at first, still without a name and without any message going anywhere. The **tolerance** sets how far the weight may differ (empty = 1 % of the weight, at least 3 g). Every toy gets its own device with a sensor that is `on` while it lies on the plate, plus history and logbook like any device.
+
+**Naming:** Only under *Reconfigure* on the toy's entry do you give it a **name** and, if you like, a **description** for the profile card. The number stays. Exactly at that moment, when the toy gets a name for the first time, the integration fires the event `spielzeug_wiegestation_toy_named` with the profile card and the pictures taken while teaching – that is the right moment for a Discord message or a new thread, not the teaching itself. You can change name, weight and tolerance again later, and delete the toy there too.
+
+**Pictures while teaching:** Under *Configure → Cameras and pictures* you list up to four cameras with a short code each (for example `VL` for "front left") and the folder the pictures should go to. While teaching, the integration takes a picture from every camera and stores it there, named after the short code and the number (`VL_007.jpg`). If a camera only takes a new still image on a button press (as with `ring-mqtt`), add the matching buttons: they are pressed first, the pictures are fetched three seconds later. The pictures show on the toy's device page and can be taken again there with the `Take pictures` button.
 
 - Put toys on one after the other, about two seconds apart, and take them off one after the other. Two toys put on together count as one unknown thing. If you take everything off at once, the scale reports each toy as removed separately.
 - A toy below the "Occupied and recognition from" threshold (default 5 g) is not recognised.
@@ -116,11 +120,12 @@ On every change the scale sends an event on the Home Assistant bus. Automations 
 | `spielzeug_wiegestation_toy_removed` | a taught toy was taken off |
 | `spielzeug_wiegestation_unknown_placed` | something was put on that fits no toy |
 | `spielzeug_wiegestation_unknown_removed` | something unknown was taken off |
-| `spielzeug_wiegestation_toy_taught` | a toy was taught |
+| `spielzeug_wiegestation_toy_taught` | a toy was taught (still without a name) |
+| `spielzeug_wiegestation_toy_named` | a toy got a name for the first time, with pictures |
 | `spielzeug_wiegestation_toy_changed` | name, weight, tolerance or description of a toy was changed |
 | `spielzeug_wiegestation_toy_deleted` | a toy was deleted |
 
-Every event carries `weight` (the measured change in grams), `total` (the weight on the plate afterwards), `station` (name of the scale) and `entry_id`. For a taught toy `toy` (the name), `toy_id` and `thread_id` (the linked thread, otherwise empty) come with it. The events for teaching, changing and deleting carry the profile card: `toy`, `toy_id`, `weight` (the weight of the toy), `tolerance`, `description`, `taught_at` (date), `thread_id`, `station` and `entry_id`.
+Every event carries `weight` (the measured change in grams), `total` (the weight on the plate afterwards), `station` (name of the scale) and `entry_id`. For a taught toy `toy` (the name, or "Toy no. …" as long as it has none), `toy_id` and `thread_id` (the linked thread, otherwise empty) come with it. The events for teaching, naming, changing and deleting carry the profile card: `toy`, `toy_id`, `number` (the running number), `name` (empty as long as it has none), `weight` (the weight of the toy), `tolerance`, `description`, `taught_at` (date), `thread_id`, `station` and `entry_id`. `toy_named` also carries `images`: the pictures taken while teaching, as a list of file specs for `discord_hub.send_message`.
 
 ### Message on Discord
 
@@ -159,27 +164,27 @@ For messages use the events, not the toy sensors: when the integration reloads (
 
 ### One thread per toy in a Discord forum
 
-With [Discord Hub](https://github.com/RedDragonNode/ha-discord-hub) every toy gets its own thread in a forum when you teach it, with a profile card and a picture from the camera. Later every placing and removing lands in exactly this thread. For this you need a bot in Discord Hub, the forum as a channel (*Discord Hub → Add channel*, in the example its `notify` entity is called `notify.spielzeug_forum`) and a camera that looks at the plate. In the forum the bot needs the permissions *Create posts*, *Send messages in threads* and, for archiving, *Manage threads*.
+With [Discord Hub](https://github.com/RedDragonNode/ha-discord-hub) every toy gets its own thread in a forum as soon as it has a name, with a profile card and the pictures taken while teaching. Later every placing and removing lands in exactly this thread. For this you need a bot in Discord Hub and the forum as a channel (*Discord Hub → Add channel*, in the example its `notify` entity is called `notify.spielzeug_forum`). In the forum the bot needs the permissions *Create posts*, *Send messages in threads* and, for archiving, *Manage threads*.
 
 This is how it runs:
 
-1. You put the toy on the scale and teach it. While you teach it the camera sees the toy on the plate, that is the picture for the profile card.
-2. The integration sends the event `spielzeug_wiegestation_toy_taught`. The first automation creates the thread with it: the title is the name, the first post is the profile card with weight, tolerance, date and description, plus the camera picture.
+1. You put the toy on the scale and teach it. If you have listed cameras under *Configure → Cameras and pictures*, the integration takes the pictures right then, long before the toy has a name.
+2. You give the toy a name under *Reconfigure*. The integration sends the event `spielzeug_wiegestation_toy_named`, with the profile card and the pictures. The first automation creates the thread with it: the title is the name, the first post is the profile card with weight, tolerance, date and description, plus the pictures.
 3. Discord Hub answers with the `thread_id`. The service `spielzeug_wiegestation.set_toy_thread` remembers it with the toy, and it then appears in the events and in the `thread_id` attribute of the toy sensor.
 4. The second automation writes every placing and removing into the thread. The third renames the thread when you change the toy, the fourth archives it when you delete it.
 
 ```yaml
-# 1. Beim Anlernen: Thread mit Steckbrief und Kamerabild anlegen und merken
+# 1. On naming: create the thread with the profile card and the pictures from teaching, and remember it
 triggers:
   - trigger: event
-    event_type: spielzeug_wiegestation_toy_taught
+    event_type: spielzeug_wiegestation_toy_named
 actions:
   - action: discord_hub.forum_post
     target:
       entity_id: notify.spielzeug_forum
     data:
       thread_name: "{{ trigger.event.data.toy }}"
-      message: "Neues Spielzeug: {{ trigger.event.data.toy }}"
+      message: "New toy: {{ trigger.event.data.toy }}"
       embeds:
         - title: "{{ trigger.event.data.toy }}"
           description: "{{ trigger.event.data.description or '–' }}"
@@ -194,7 +199,7 @@ actions:
             - name: "Taught"
               value: "{{ trigger.event.data.taught_at }}"
               inline: true
-      files: camera.spielzimmer
+      files: "{{ trigger.event.data.images }}"
     response_variable: post
   - action: spielzeug_wiegestation.set_toy_thread
     data:
@@ -272,7 +277,9 @@ actions:
 | `binary_sensor … Occupied` | weight above the threshold (drops out only at 60 % of it, so it does not flicker) |
 | `button … Tare` | sets the weight to zero |
 | `sensor … Toys on the scale` | how many taught toys the recognition sees on the plate, the names are in the attributes |
-| `binary_sensor … <name of the toy>` | `on` while this toy lies on the plate |
+| `binary_sensor … <name of the toy>` | `on` while this toy lies on the plate; on the toy's own device, with history and logbook |
+| `image … Picture <code>` | the picture of that camera taken while teaching, on the toy's device page |
+| `button … Take pictures` | takes the toy's pictures again |
 | `sensor … Calibration` (diagnostic) | `Calibrated` or `Not calibrated` |
 | `sensor … Weight cell 1` to `4` (diagnostic, off) | weight each cell carries (without the middle correction, so the sum can be a little below `Weight`) |
 
@@ -288,12 +295,22 @@ The raw values of the firmware appear on the device page as "Zelle 1" to "Zelle 
 | Tolerance for "steady" and display | 2 g | largest swing that still counts as steady. The displayed weight also only changes once it has moved by more than the tolerance |
 | Occupied and recognition from | 5 g | from this weight the plate counts as occupied, and a change of this size counts as placing or removing a toy |
 
+*Configure → Cameras and pictures:*
+
+| Setting | Meaning |
+|---|---|
+| Folder for the pictures | full path, for example a network folder under `/media/…`; empty puts the pictures in Home Assistant's own media folder |
+| Camera 1 to 4 | which cameras deliver a picture while teaching |
+| Short code camera 1 to 4 | start of that camera's file name, for example `VL` for "front left" (default: the field's number) |
+| Buttons for a fresh picture | pressed before the pictures are fetched, three seconds earlier, for cameras that only deliver a new still image on a button press (as with `ring-mqtt`) |
+
 ## Notes
 
 - The raw values arrive about once a second when something changes, otherwise every 15 seconds. The integration keeps calculating with the last value. For the recorder it is worth excluding the four raw-value sensors and the cell weights from recording.
 - No scale is ever perfectly still: the HX711 has a noise of about one gram. So that the `Weight` sensor does not write new values to the database all the time, it holds its value as long as the weight only varies by less than the tolerance, and settles on the mean once the scale is steady. If it shows 1 g off after you put a weight on, that is the tolerance, not a calibration error. For finer weighing, lower the tolerance.
 - Without calibration the scale only calculates with a rough estimate, so "steady" already works during calibration. It shows the weight only afterwards.
 - The calibration is stored in Home Assistant (not in the repo) and survives reloads and restarts. Deleting the integration removes it as well.
+- Updating to 0.6.0 gives every existing toy a number once (in the order it is stored in Home Assistant) and its previous name, without a new `toy_named` event firing. Every toy also gets its own device; fetch the pictures for a scale that has been running for a while with the `Take pictures` button.
 
 ## Planned
 
