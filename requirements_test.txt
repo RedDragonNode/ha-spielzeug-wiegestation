@@ -1,2 +1,5 @@
 pytest-homeassistant-custom-component
 ruff
+
+# Anforderungen der Home-Assistant-Komponenten, die die Tests laden (camera)
+PyTurboJPEG
